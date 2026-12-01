@@ -1,0 +1,356 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  EDITOR
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  BUSINESS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+enum TestimonialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum TestimonialSource {
+  DIRECT_FORM
+  GOOGLE_IMPORT
+}
+
+enum MediaType {
+  NONE
+  IMAGE
+  VIDEO
+}
+
+enum WallLayout {
+  MASONRY
+  CAROUSEL
+  MARQUEE
+  SINGLE
+  LIST
+  BADGE
+}
+
+enum WallTheme {
+  LIGHT
+  DARK
+  CUSTOM
+}
+
+enum WidgetEventType {
+  IMPRESSION
+  CLICK
+  SUBMISSION
+}
+
+enum AbuseReportReason {
+  FAKE_OR_FABRICATED
+  INCENTIVIZED_UNDISCLOSED
+  IMPERSONATION
+  HARASSMENT_OR_HATE
+  SPAM
+  OTHER
+}
+
+enum AbuseReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id            String       @id @default(cuid())
+  name          String?
+  email         String       @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  memberships   Membership[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Workspace {
+  id             String           @id @default(cuid())
+  name           String
+  slug           String           @unique
+  industry       String?
+  websiteUrl     String?
+  logoUrl        String?
+  brandColor     String           @default("#4F46E5")
+  customDomain   String?          @unique
+  webhookUrl     String?
+  webhookSecret  String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  memberships    Membership[]
+  walls          Wall[]
+  collectionForms CollectionForm[]
+  testimonials   Testimonial[]
+  emailRequests  EmailRequest[]
+  widgetEvents   WidgetEvent[]
+  subscription   Subscription?
+  apiKeys        ApiKey[]
+  abuseReports   AbuseReport[]
+}
+
+model Membership {
+  id          String         @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        MembershipRole @default(OWNER)
+  invitedEmail String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model CollectionForm {
+  id                       String   @id @default(cuid())
+  workspaceId              String
+  slug                     String   @unique
+  title                    String   @default("Share your experience")
+  description              String   @default("Thank you for choosing us! Your honest feedback helps other local customers.")
+  prompts                  String[] @default(["What problem were you looking to solve?", "What stood out most about your experience?", "Would you recommend us to a friend?"])
+  brandColor               String   @default("#4F46E5")
+  logoUrl                  String?
+  thankYouTitle            String   @default("Thank you for your review!")
+  thankYouMessage          String   @default("Please check your inbox to verify your email so we can display your Verified Customer badge.")
+  redirectUrl              String?
+  redirectLabel            String?
+  allowPhoto               Boolean  @default(true)
+  allowVideo               Boolean  @default(false)
+  requireEmailVerification Boolean  @default(true)
+  isActive                 Boolean  @default(true)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  testimonials Testimonial[]
+
+  @@index([workspaceId])
+}
+
+model Wall {
+  id               String     @id @default(cuid())
+  workspaceId      String
+  slug             String     @unique
+  name             String
+  headline         String     @default("Loved by our customers")
+  subheadline      String     @default("Verified feedback from real customers.")
+  layout           WallLayout @default(MASONRY)
+  theme            WallTheme  @default(LIGHT)
+  primaryColor     String     @default("#4F46E5")
+  backgroundColor  String     @default("#FAFAFA")
+  cardColor        String     @default("#FFFFFF")
+  textColor        String     @default("#0F172A")
+  cardRadius       String     @default("16px")
+  fontFamily       String     @default("Inter")
+  showAvatar       Boolean    @default(true)
+  showCompany      Boolean    @default(true)
+  showDates        Boolean    @default(true)
+  showVerifiedOnly Boolean    @default(false)
+  showPoweredBy    Boolean    @default(true)
+  minRating        Int        @default(1)
+  filterTags       String[]   @default([])
+  isIndexable      Boolean    @default(true)
+  seoTitle         String?
+  seoDescription   String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  widgetEvents WidgetEvent[]
+  abuseReports AbuseReport[]
+
+  @@index([workspaceId])
+}
+
+model Testimonial {
+  id                String            @id @default(cuid())
+  workspaceId       String
+  collectionFormId  String?
+  status            TestimonialStatus @default(PENDING)
+  source            TestimonialSource @default(DIRECT_FORM)
+  rating            Int
+  body              String            @db.Text
+  authorName        String
+  authorEmail       String
+  authorTitle       String?
+  authorCompany     String?
+  authorAvatarUrl   String?
+  mediaUrl          String?
+  mediaType         MediaType         @default(NONE)
+  tags              String[]          @default([])
+  featured          Boolean           @default(false)
+  consentGivenAt    DateTime          @default(now())
+  verificationToken String?           @unique
+  verifiedAt        DateTime?
+  sourceMeta        Json?
+  externalId        String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  collectionForm CollectionForm? @relation(fields: [collectionFormId], references: [id], onDelete: SetNull)
+  abuseReports   AbuseReport[]
+
+  @@unique([workspaceId, externalId])
+  @@index([workspaceId, status])
+  @@index([workspaceId, featured])
+}
+
+model EmailRequest {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  recipientEmail String
+  recipientName  String?
+  subject        String
+  body           String    @db.Text
+  status         String    @default("SENT")
+  sentAt         DateTime  @default(now())
+  reminderSentAt DateTime?
+  submittedAt    DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([recipientEmail])
+}
+
+model WidgetEvent {
+  id          String          @id @default(cuid())
+  workspaceId String
+  wallId      String?
+  eventType   WidgetEventType
+  referrer    String?
+  createdAt   DateTime        @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  wall      Wall?     @relation(fields: [wallId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, eventType, createdAt])
+  @@index([wallId, createdAt])
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  workspaceId          String             @unique
+  plan                 PlanTier           @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  stripePriceId        String?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  keyPrefix   String
+  keyHash     String    @unique
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model AbuseReport {
+  id            String            @id @default(cuid())
+  workspaceId   String?
+  wallId        String?
+  testimonialId String?
+  targetUrl     String?
+  reporterEmail String
+  reason        AbuseReportReason
+  details       String            @db.Text
+  status        AbuseReportStatus @default(OPEN)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  workspace   Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  wall        Wall?        @relation(fields: [wallId], references: [id], onDelete: SetNull)
+  testimonial Testimonial? @relation(fields: [testimonialId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
