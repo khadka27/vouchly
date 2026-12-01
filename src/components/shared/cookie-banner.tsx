@@ -6,20 +6,31 @@ import { Cookie, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const STORAGE_KEY = "vouchly_cookie_consent";
+const CONSENT_EVENT = "vouchly-cookie-consent-change";
+
+function subscribeConsent(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(CONSENT_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(CONSENT_EVENT, callback);
+  };
+}
+
+function getConsentSnapshot(): boolean {
+  try {
+    return !window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return false;
+  }
+}
 
 export function CookieBanner() {
-  const [visible, setVisible] = React.useState(false);
-
-  React.useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (!saved) {
-        setVisible(true);
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-  }, []);
+  const visible = React.useSyncExternalStore(
+    subscribeConsent,
+    getConsentSnapshot,
+    () => false
+  );
 
   function saveConsent(status: "accepted" | "essential_only") {
     try {
@@ -27,10 +38,10 @@ export function CookieBanner() {
         STORAGE_KEY,
         JSON.stringify({ status, updatedAt: new Date().toISOString() })
       );
+      window.dispatchEvent(new Event(CONSENT_EVENT));
     } catch {
       // Ignore storage errors
     }
-    setVisible(false);
   }
 
   if (!visible) return null;

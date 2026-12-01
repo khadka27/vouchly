@@ -32,7 +32,7 @@ const providers = [
         throw new Error("RESEND_API_KEY is not configured.");
       }
 
-      const html = await render(<MagicLinkEmail url={url} />);
+      const html = await render(MagicLinkEmail({ url }));
       const { error } = await resendClient.emails.send({
         from: provider.from || "Vouchly <hello@vouchly.app>",
         to,
